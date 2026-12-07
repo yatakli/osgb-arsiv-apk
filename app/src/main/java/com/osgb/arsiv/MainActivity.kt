@@ -1,14 +1,18 @@
 package com.osgb.arsiv
 
 import android.annotation.SuppressLint
+import android.app.AlertDialog
 import android.content.Context
 import android.os.Bundle
+import android.text.InputType
+import android.webkit.HttpAuthHandler
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 
@@ -34,7 +38,57 @@ class MainActivity : AppCompatActivity() {
                 settings.domStorageEnabled = true
                 settings.allowFileAccess = true
 
-                wv.webViewClient = WebViewClient()
+                wv.webViewClient = object : WebViewClient() {
+                    override fun onReceivedHttpAuthRequest(
+                        view: WebView?,
+                        handler: HttpAuthHandler?,
+                        host: String?,
+                        realm: String?
+                    ) {
+                        val prefs = getSharedPreferences("osgb_prefs", Context.MODE_PRIVATE)
+                        val savedUser = prefs.getString("auth_user", "") ?: ""
+                        val savedPass = prefs.getString("auth_pass", "") ?: ""
+
+                        val layout = LinearLayout(this@MainActivity).apply {
+                            orientation = LinearLayout.VERTICAL
+                            setPadding(48, 24, 48, 8)
+                        }
+
+                        val userBox = EditText(this@MainActivity).apply {
+                            hint = "Kullanıcı Adı"
+                            setText(savedUser)
+                            isSingleLine = true
+                        }
+
+                        val passBox = EditText(this@MainActivity).apply {
+                            hint = "Şifre"
+                            setText(savedPass)
+                            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                            isSingleLine = true
+                        }
+
+                        layout.addView(userBox)
+                        layout.addView(passBox)
+
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle("OSGB Arşiv Girişi")
+                            .setView(layout)
+                            .setCancelable(false)
+                            .setPositiveButton("Giriş") { _, _ ->
+                                val u = userBox.text.toString().trim()
+                                val p = passBox.text.toString()
+                                prefs.edit()
+                                    .putString("auth_user", u)
+                                    .putString("auth_pass", p)
+                                    .apply()
+                                handler?.proceed(u, p)
+                            }
+                            .setNegativeButton("İptal") { _, _ ->
+                                handler?.cancel()
+                            }
+                            .show()
+                    }
+                }
                 wv.webChromeClient = WebChromeClient()
             }
 
